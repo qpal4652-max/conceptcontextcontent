@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Fixed UI</title>
+    <style>
+        /* === 공통 스타일 === */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #ffffff;
+            font-family: 'Helvetica75', 'Arial', sans-serif;
+            transition: background-color 0.5s ease;
+            cursor: default; 
+        }
+
+        body.is-panning { cursor: grabbing !important; }
+        body.is-panning .square { cursor: grabbing !important; }
+
+        /* === Intro Layer === */
+        #intro-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 100;
+            transition: opacity 0.8s ease; display: block;
+        }
+
+        #app-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; pointer-events: none; z-index: 50; display: none; background-color: #ffffff;
+            cursor: default;
+        }
+
+        #container {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.3s ease;
+            will-change: transform;
+        }
+
+        .grid-line {
+            position: absolute;
+            background-color: #000; 
+            opacity: 0.3; 
+            z-index: 1; 
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .square {
+            position: absolute; 
+            will-change: transform;
+            transition: background-color 0.3s ease; 
+            display: block; 
+            box-shadow: none; 
+            z-index: 10; 
+        }
+        
+        .square span {
+            position: absolute;
+            top: 0; 
+            left: 50%;
+            font-size: 1.1vmax; 
+            font-weight: 800;
+            text-transform: uppercase; 
+            pointer-events: none; 
+            letter-spacing: 0.1vmin;
+            white-space: nowrap;
+            transform-origin: top center; 
+            will-change: transform;
+        }
+
+        #center-square { z-index: 15; } 
+        .grid-square { z-index: 10; }
+        .grid-square:hover { filter: brightness(1.1); }
+
+        #hidden-content {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            text-align: center; z-index: 120; opacity: 0; pointer-events: none;
+            transition: opacity 0.2s ease; 
+            width: 80%; 
+            mix-blend-mode: difference;
+        }
+        #hidden-content.active { opacity: 1; pointer-events: auto; }
+        
+        #hidden-text { 
+            color: white; 
+            font-size: 25vmin; 
+            margin-bottom: 5vh; 
+            text-transform: none; 
+            line-height: 1.6;
+            white-space: pre-wrap; 
+            font-weight: bold;
+            word-break: keep-all;
+        }
+        
+        #btn-transition {
+            padding: 2vmin 4vmin; font-size: 4vmin; 
+            background-color: transparent; border: 0.4vmin solid white; 
+            color: white; border-radius: 10vmin; cursor: pointer; transition: all 0.3s;
+        }
+        #btn-transition:hover { background-color: rgba(255,255,255,0.3); }
+
+        /* === App UI === */
+        #title { 
+            position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); 
+            font-size: 3vmin; font-weight: bold; color: black; pointer-events: none; z-index: 60; 
+            text-align: center; background-color: transparent; 
+        }
+
+        #eye-btn, #home-btn, #btn-help, #btn-export { 
+            position: absolute; width: 6.6vmin; height: 6.6vmin; 
+            cursor: pointer; z-index: 80; background: rgba(255, 255, 255, 0.8); 
+            border-radius: 50%; padding: 1.4vmin; display: flex; align-items: center; justify-content: center; 
+            transition: transform 0.1s; border: 0.2vmin solid #ddd; box-sizing: border-box; 
+        }
+        #eye-btn:hover, #home-btn:hover, #btn-help:hover, #btn-export:hover { background: rgba(255, 255, 255, 1); transform: scale(1.05); }
+        
+        #eye-btn svg, #home-btn svg, #btn-help svg, #btn-export svg { 
+            width: 100%; height: 100%; 
+            stroke: black; stroke-width: 0.2vmin; 
+            fill: none; stroke-linecap: round; stroke-linejoin: round; 
+        }
+
+        #eye-btn { top: 5vh; left: 5vw; } 
+        #home-btn { top: 5vh; right: 5vw; }
+        #btn-help { bottom: 5vh; left: 5vw; }
+        #btn-export { bottom: 5vh; right: 5vw; }
+
+        #help-popup {
+            position: absolute; bottom: 13vh; left: 5vw; 
+            width: 28vmin; 
+            background: rgba(255, 255, 255, 0.98);
+            border: 0.3vmin solid #000;
+            padding: 2.5vmin;
+            box-shadow: none; 
+            display: none; z-index: 90; border-radius: 1vmin; box-sizing: border-box;
+            text-align: left; 
+        }
+        #help-popup p {
+            margin: 0;
+            font-size: 1.3vmin;
+            font-weight: 600;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        #panel { 
+            position: absolute; 
+            top: 50%; 
+            right: 5vw; 
+            transform: translateY(-50%); 
+            width: 28vmin; 
+            background: rgba(255, 255, 255, 0.98); 
+            border: 0.3vmin solid #000; 
+            padding: 3vmin; 
+            box-shadow: none; 
+            display: none; z-index: 70; border-radius: 1.5vmin; box-sizing: border-box; 
+        }
+        
+        #panel h3 { 
+            margin: 0 0 3vmin 0; 
+            font-size: 2.5vmin; 
+            font-weight: 800; text-transform: uppercase; text-align: center; 
+            letter-spacing: 0.2vmin; border-bottom: 0.3vmin solid #000; padding-bottom: 1vmin; 
+        }
+
+        .control-group { margin-bottom: 1.5vmin; transition: opacity 0.2s; }
+        .control-group.disabled { opacity: 0.3; pointer-events: none; filter: grayscale(100%); }
+        
+        .control-group label { 
+            display: flex; justify-content: space-between; 
+            font-size: 1.2vmin; 
+            font-weight: bold; margin-bottom: 0.6vmin; text-transform: uppercase; 
+        }
+
+        #inp-color { 
+            appearance: none; height: 1.2vmin; border-radius: 0.6vmin; margin-top: 0.6vmin; width: 100%; 
+            background: linear-gradient(to right, hsl(0, 100%, 50%) 0%, hsl(60, 100%, 50%) 17%, hsl(120, 100%, 50%) 33%, hsl(180, 100%, 50%) 50%, hsl(240, 100%, 50%) 67%, hsl(300, 100%, 50%) 83%, hsl(360, 100%, 50%) 100% ); 
+        }
+
+        /* [복구 완료] 정상적인 슬라이더 스타일 */
+        input[type=range] { display: block; width: 100%; cursor: pointer; accent-color: black; height: 1.2vmin; margin-top: 0.6vmin; }
+        input[type=range]::-webkit-slider-thumb { 
+            -webkit-appearance: none; appearance: none; width: 2vmin; height: 2vmin; 
+            background: black; border: 0.2vmin solid white; border-radius: 50%; 
+            cursor: pointer; box-shadow: 0 0 0.4vmin rgba(0,0,0,0.5); 
+        }
+
+        .btn-container { display: flex; gap: 1vmin; margin-top: 3vmin; }
+        .panel-btn { 
+            flex: 1; padding: 1vmin; border: none; font-weight: 900; cursor: pointer; 
+            text-transform: uppercase; 
+            font-size: 1.4vmin; 
+            letter-spacing: 0.1vmin; transition: all 0.2s; border-radius: 0.5vmin; 
+        }
+        #btn-done { background: black; color: white; } #btn-done:hover { background: #333; }
+        #btn-cancel { background: #fff; color: black; border: 0.2vmin solid black; } #btn-cancel:hover { background: #f0f0f0; color: #d00; border-color: #d00; }
+        
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <div id="intro-layer">
+        <div id="container"></div>
+        <div id="hidden-content">
+            <div id="hidden-text"></div>
+            <button id="btn-transition">Let's choose</button>
+        </div>
+    </div>
+
+    <div id="app-layer">
+        <div id="title">CHOICE</div>
+        <div id="eye-btn"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></div>
+        <div id="home-btn"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></div>
+        
+        <div id="btn-help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></div>
+        
+        <div id="btn-export"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></div>
+
+        <div id="help-popup">
+            <p>
+                해당 인터페이스는 인드라망 속 디자이너의 주체적 선택을 시각화합니다.<br><br>
+                1. 나만의 concept을 상상하세요<br>
+                2. 다양한 context(line)을 주체적으로 선택해 보세요<br>
+                3. 파라미터를 조절하며 content를 전달해 주세요
+            </p>
+        </div>
+
+        <div id="panel">
+            <h3>concept</h3>
+            <div class="control-group"><label><span>Distance</span> <span id="val-distance">100</span></label><input type="range" id="inp-distance" min="0" max="100" value="100"></div>
+            <div class="control-group"><label><span>Space</span> <span id="val-space">1</span></label><input type="range" id="inp-space" min="0" max="100" value="1"></div>
+            <div class="control-group"><label><span>Form</span> <span id="val-form">0</span></label><input type="range" id="inp-form" min="0" max="10" value="0"></div>
+            <div class="control-group"><label><span>Dash</span> <span id="val-dash">0</span></label><input type="range" id="inp-dash" min="0" max="10" value="0"></div>
+            <div class="control-group"><label><span>Thickness</span> <span id="val-thickness">1</span></label><input type="range" id="inp-thickness" min="1" max="60" value="1"></div>
+            <div class="control-group"><label><span>Color</span></label><input type="range" id="inp-color" min="0" max="360" step="1" value="0"></div>
+            
+            <hr style="border: 0; border-top: 0.2vmin dashed #bbb; margin: 2vmin 0;">
+            
+            <div class="btn-container">
+                <button id="btn-cancel" class="panel-btn">Cancel</button>
+                <button id="btn-done" class="panel-btn">make a content</button>
+            </div>
+        </div>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <script>
+        // === INTRO LOGIC ===
+        const container = document.getElementById('container');
+        const hiddenContent = document.getElementById('hidden-content');
+        const hiddenText = document.getElementById('hidden-text'); 
+        const btnTransition = document.getElementById('btn-transition');
+        const introLayer = document.getElementById('intro-layer');
+        const appLayer = document.getElementById('app-layer');
+        const homeBtn = document.getElementById('home-btn');
+        const btnHelp = document.getElementById('btn-help');
+        const helpPopup = document.getElementById('help-popup');
+        const btnExport = document.getElementById('btn-export');
+        
+        let squareSize, gapPixels, gridSize;
+        const GRID_COLS = 3; 
+        const GRID_ROWS = 3; 
+        
+        let zoomLevel = 0; 
+        const maxZoom = 4;
+        const scaleSpeed = 5.0;
+        const zoomStep = 0.5;
+        
+        let introAnimationId;
+        let panX = 0; let panY = 0;
+        let isIntroPanning = false; 
+
+        let squaresData = []; 
+        let gridLinesData = [];
+
+        let activeTarget = { baseX: 0, baseY: 0, color: '#007bff' };
+        let hoveredTarget = null; 
+
+        let textTopPadding = 0; 
+
+        btnHelp.addEventListener('click', () => { 
+            if (helpPopup.style.display === 'block') {
+                helpPopup.style.display = 'none';
+            } else {
+                helpPopup.style.display = 'block';
+            }
+        });
+
+        function updateLayoutSize() {
+            const minDim = Math.min(window.innerWidth, window.innerHeight);
+            squareSize = minDim * 0.25; 
+            gapPixels = minDim * 0.03;
+            gridSize = squareSize + gapPixels;
+
+            textTopPadding = (squareSize * 0.5); 
+
+            squaresData.forEach(item => {
+                item.element.style.width = `${squareSize}px`;
+                item.element.style.height = `${squareSize}px`;
+                item.baseX = item.gridX * gridSize;
+                item.baseY = item.gridY * gridSize;
+            });
+
+            updateGridLinePositions();
+            updateScene();
+        }
+
+        function initGridLines() {
+            document.querySelectorAll('.grid-line').forEach(e => e.remove());
+            gridLinesData = [];
+
+            for(let i=0; i<6; i++) {
+                const line = document.createElement('div');
+                line.classList.add('grid-line');
+                line.style.width = '1px';
+                line.style.height = '400vmax'; 
+                line.style.top = '-200vmax';    
+                container.appendChild(line);
+                gridLinesData.push({ element: line, isVertical: true, baseVal: 0 });
+            }
+
+            for(let i=0; i<6; i++) {
+                const line = document.createElement('div');
+                line.classList.add('grid-line');
+                line.style.height = '1px';
+                line.style.width = '400vmax';
+                line.style.left = '-200vmax';
+                container.appendChild(line);
+                gridLinesData.push({ element: line, isVertical: false, baseVal: 0 });
+            }
+        }
+
+        function updateGridLinePositions() {
+            if(gridLinesData.length === 0) return;
+
+            const s = squareSize;
+            const g = gapPixels;
+            
+            const vCoords = [
+                -(1.5 * s) - g,
+                -(0.5 * s) - g,
+                -(0.5 * s),
+                (0.5 * s),
+                (0.5 * s) + g,
+                (1.5 * s) + g
+            ];
+
+            const hCoords = [
+                -(1.5 * s) - g,
+                -(0.5 * s) - g,
+                -(0.5 * s),
+                (0.5 * s),
+                (0.5 * s) + g,
+                (1.5 * s) + g
+            ];
+
+            let vIndex = 0;
+            let hIndex = 0;
+            gridLinesData.forEach(item => {
+                if(item.isVertical) {
+                    item.baseVal = vCoords[vIndex++];
+                } else {
+                    item.baseVal = hCoords[hIndex++];
+                }
+            });
+        }
+
+        function createSquareElement(gridX, gridY, isCenter, textStr = "", textCol = "black") {
+            const square = document.createElement('div');
+            square.classList.add('square');
+            
+            // [수정] 모든 상자(중앙 포함)에 대해 랜덤 색상 생성
+            const r = Math.floor(Math.random() * 200 + 50);
+            const g = Math.floor(Math.random() * 200 + 50);
+            const b = Math.floor(Math.random() * 200 + 50);
+            const colorStr = `rgb(${r},${g},${b})`;
+
+            if (isCenter) {
+                square.id = 'center-square';
+            } else {
+                square.classList.add('grid-square');
+            }
+            square.style.backgroundColor = colorStr;
+            
+            if (textStr) {
+                const span = document.createElement('span');
+                span.textContent = textStr;
+                span.style.color = textCol;
+                square.appendChild(span);
+            }
+            
+            container.appendChild(square);
+            
+            const squareObj = { element: square, gridX: gridX, gridY: gridY, baseX: 0, baseY: 0, color: colorStr };
+            squaresData.push(squareObj);
+
+            if (Math.abs(gridY) === 1) {
+                square.style.cursor = 'default';
+            } else {
+                square.style.cursor = 'pointer';
+                
+                square.addEventListener('mouseenter', () => { hoveredTarget = squareObj; });
+                square.addEventListener('mouseleave', () => { if (hoveredTarget === squareObj) hoveredTarget = null; });
+                
+                square.addEventListener('click', () => {
+                    if(zoomLevel < maxZoom) {
+                        activeTarget = { baseX: squareObj.baseX, baseY: squareObj.baseY, color: squareObj.color };
+                        
+                        let finalText = "";
+                        if (textStr === "concept") {
+                            finalText = "세상에는 수많은 맥락이 마치 그물망처럼 얽혀 있다\n모든 것은 concept에 의한 주체적 선택에 의해 시작된다\n\n너 자신을 알라";
+                        } else if (textStr === "context") {
+                            finalText = "세상에는 수많은 맥락이 마치 그물망처럼 얽혀 있다\n나조차 타인의 맥락의 집합체에 불과하다\n\n인드라망 속 인연에 대해 끊임없이 사유하라";
+                        } else if (textStr === "content") {
+                            finalText = "세상에는 수많은 맥락이 마치 그물망처럼 얽혀 있다\n우리는 자신의 맥락을 세상에 기투하는 과정을 해나간다\n\n나의 맥락이 타인의 맥락이 되어가는 과정에 대해 진중히 여겨라";
+                        } else {
+                            finalText = "i love u"; 
+                        }
+
+                        hiddenText.innerText = finalText;
+                        
+                        if (textStr === "concept" || textStr === "context" || textStr === "content") {
+                                hiddenText.style.fontSize = '3vmin';
+                                hiddenText.style.textAlign = 'center';
+                        } else {
+                                hiddenText.style.fontSize = '25vmin';
+                                hiddenText.style.textAlign = 'center';
+                        }
+
+                        triggerAutoZoom();
+                    }
+                });
+            }
+        }
+
+        function initIntroSquares() {
+            container.innerHTML = '';
+            squaresData = [];
+            
+            initGridLines();
+
+            for (let c = 0; c < GRID_COLS; c++) {
+                const gridX = c - 1; 
+                const isCenter = (gridX === 0);
+                let text = "";
+                let textColor = "black";
+                
+                if (gridX === -1) { text = "concept"; textColor = "black"; } 
+                else if (gridX === 0) { text = "context"; textColor = "white"; } 
+                else if (gridX === 1) { text = "content"; textColor = "black"; }
+                
+                createSquareElement(gridX, 0, isCenter, text, textColor);
+            }
+
+            updateLayoutSize();
+        }
+
+        function triggerAutoZoom() {
+            if (zoomLevel >= maxZoom) return;
+            function animateZoom() {
+                if (zoomLevel < maxZoom) {
+                    zoomLevel += 0.2; 
+                    updateScene();
+                    introAnimationId = requestAnimationFrame(animateZoom);
+                }
+            }
+            cancelAnimationFrame(introAnimationId);
+            animateZoom();
+        }
+
+        function updateScene() {
+            const currentScale = 1 + (zoomLevel * scaleSpeed);
+            const inverseScale = 1 / currentScale;
+
+            squaresData.forEach(item => {
+                const relativeX = item.baseX - activeTarget.baseX;
+                const relativeY = item.baseY - activeTarget.baseY;
+                const spreadX = (relativeX * currentScale) + panX;
+                const spreadY = (relativeY * currentScale) + panY;
+                
+                let transformString = `translate(${spreadX}px, ${spreadY}px)`;
+                if (item.baseX === activeTarget.baseX && item.baseY === activeTarget.baseY) {
+                    transformString += ` scale(${currentScale})`;
+                    item.element.style.zIndex = 20; 
+                } else {
+                    item.element.style.zIndex = 10;
+                }
+                item.element.style.transform = transformString;
+
+                const span = item.element.querySelector('span');
+                if (span) {
+                    const fontAdjust = (squareSize * 0.05); 
+                    const yOffset = (textTopPadding - fontAdjust) / currentScale;
+                    span.style.transform = `translateX(-50%) translateY(${yOffset}px) scale(${inverseScale})`;
+                }
+            });
+
+            gridLinesData.forEach(item => {
+                let spreadX = panX;
+                let spreadY = panY;
+
+                if (item.isVertical) {
+                    const relativeX = item.baseVal - activeTarget.baseX;
+                    spreadX = (relativeX * currentScale) + panX;
+                } else {
+                    const relativeY = item.baseVal - activeTarget.baseY;
+                    spreadY = (relativeY * currentScale) + panY;
+                }
+
+                item.element.style.transform = `translate(${spreadX}px, ${spreadY}px)`;
+            });
+
+            if (zoomLevel >= maxZoom) {
+                document.body.style.backgroundColor = activeTarget.color;
+                hiddenContent.classList.add('active');
+                container.style.opacity = 0;
+            } else {
+                document.body.style.backgroundColor = '#ffffff'; 
+                hiddenContent.classList.remove('active');
+                container.style.opacity = 1;
+            }
+        }
+
+        function onWheel(e) {
+            e.preventDefault();
+            if (e.deltaY > 0) {
+                if (zoomLevel > 0) zoomLevel -= zoomStep;
+                if (zoomLevel <= 0) {
+                    zoomLevel = 0; panX = 0; panY = 0;
+                    activeTarget = { baseX: 0, baseY: 0, color: '#007bff' };
+                }
+            } else {
+                if (zoomLevel < 0.1 && hoveredTarget) {
+                    activeTarget = { baseX: hoveredTarget.baseX, baseY: hoveredTarget.baseY, color: hoveredTarget.color };
+                    updateScene();
+                }
+                if (zoomLevel < maxZoom) zoomLevel += zoomStep;
+            }
+            cancelAnimationFrame(introAnimationId);
+            introAnimationId = requestAnimationFrame(updateScene);
+        }
+
+        window.addEventListener('resize', updateLayoutSize);
+        initIntroSquares();
+        window.addEventListener('wheel', onWheel, { passive: false });
+
+
+        // === APP TRANSITION ===
+        btnTransition.addEventListener('click', () => {
+            window.removeEventListener('wheel', onWheel);
+            cancelAnimationFrame(introAnimationId);
+            document.body.style.backgroundColor = '#ffffff';
+            document.body.style.cursor = 'default';
+            introLayer.style.opacity = 0;
+            introLayer.style.pointerEvents = 'none';
+            setTimeout(() => {
+                introLayer.style.display = 'none';
+                appLayer.style.display = 'block';
+                requestAnimationFrame(() => {
+                    appLayer.style.opacity = '1';
+                    appLayer.style.pointerEvents = 'auto';
+                    if (!appInitialized) { initApp(); appInitialized = true; }
+                });
+            }, 800);
+        });
+
+        // === HOME BUTTON ===
+        homeBtn.addEventListener('click', () => {
+            appLayer.style.opacity = '0';
+            appLayer.style.pointerEvents = 'none';
+            document.body.style.backgroundColor = '#ffffff';
+            document.body.style.cursor = 'default';
+            setTimeout(() => {
+                appLayer.style.display = 'none';
+                introLayer.style.display = 'block';
+                introLayer.style.pointerEvents = 'auto';
+                zoomLevel = 0; panX = 0; panY = 0;
+                activeTarget = { baseX: 0, baseY: 0, color: '#007bff' };
+                container.style.opacity = 1;
+                hiddenContent.classList.remove('active');
+                updateLayoutSize(); updateScene(); 
+                requestAnimationFrame(() => {
+                    introLayer.style.opacity = '1';
+                    window.addEventListener('wheel', onWheel, { passive: false });
+                });
+            }, 800);
+        });
+
+        // === APP LOGIC ===
+        let appInitialized = false;
+        function initApp() {
+            const canvas = document.getElementById('canvas'); const ctx = canvas.getContext('2d'); const body = document.body;
+            const panel = document.getElementById('panel'); 
+            const btnDone = document.getElementById('btn-done'); 
+            const btnCancel = document.getElementById('btn-cancel');
+            
+            const eyeBtn = document.getElementById('eye-btn');
+            let isGridVisible = true;
+            
+            const iconEyeOpen = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+            const iconEyeClosed = `<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+            eyeBtn.addEventListener('click', () => { isGridVisible = !isGridVisible; eyeBtn.innerHTML = isGridVisible ? iconEyeOpen : iconEyeClosed; });
+            
+            const inputs = { 
+                distance: document.getElementById('inp-distance'),
+                space: document.getElementById('inp-space'), 
+                form: document.getElementById('inp-form'),
+                dash: document.getElementById('inp-dash'), 
+                thickness: document.getElementById('inp-thickness'), 
+                color: document.getElementById('inp-color')
+            };
+            
+            const displays = { 
+                distance: document.getElementById('val-distance'),
+                space: document.getElementById('val-space'),
+                form: document.getElementById('val-form'),
+                dash: document.getElementById('val-dash'), 
+                thickness: document.getElementById('val-thickness')
+            };
+            
+            function updateUI() { 
+                for (const key in inputs) {
+                    if (displays[key]) {
+                        displays[key].innerText = inputs[key].value;
+                    }
+                }
+            }
+            
+            // Export 기능 (SVG)
+            btnExport.addEventListener('click', () => {
+                const exportWidth = canvas.width / (window.devicePixelRatio || 1);
+                const exportHeight = canvas.height / (window.devicePixelRatio || 1);
+                
+                let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${exportWidth}" height="${exportHeight}" viewBox="0 0 ${exportWidth} ${exportHeight}">`;
+                
+                svgContent += `<rect width="100%" height="100%" fill="white"/>`;
+                svgContent += `<g transform="translate(${camera.x}, ${camera.y}) scale(${camera.zoom})">`;
+
+                const topLeft = toWorld(0, 0); 
+                const bottomRight = toWorld(width, height); 
+                const step = 2 / camera.zoom;
+                const margin = 200 / camera.zoom;
+
+                const minX = topLeft.x - margin; const maxX = bottomRight.x + margin;
+                const minY = topLeft.y - margin; const maxY = bottomRight.y + margin;
+
+                filledRegions.forEach(reg => {
+                    const pts = [];
+                    // Top
+                    for(let x=minX; x<=maxX; x+=step) {
+                        let y = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let xLeft = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let xRight = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        if (x >= xLeft && x <= xRight) pts.push({x, y});
+                    }
+                    // Right
+                    for(let y=minY; y<=maxY; y+=step) {
+                        let x = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        let yTop = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let yBottom = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        if (y >= yTop && y <= yBottom) pts.push({x, y});
+                    }
+                    // Bottom
+                    for(let x=maxX; x>=minX; x-=step) {
+                        let y = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        let xLeft = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let xRight = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        if (x >= xLeft && x <= xRight) pts.push({x, y});
+                    }
+                    // Left
+                    for(let y=maxY; y>=minY; y-=step) {
+                        let x = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let yTop = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let yBottom = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        if (y >= yTop && y <= yBottom) pts.push({x, y});
+                    }
+
+                    if(pts.length > 0) {
+                        let d = `M ${pts[0].x} ${pts[0].y} `;
+                        for(let i=1; i<pts.length; i++) d += `L ${pts[i].x} ${pts[i].y} `;
+                        d += "Z";
+                        svgContent += `<path d="${d}" fill="${getColorString(reg.color)}" stroke="none" />`;
+                    }
+                });
+
+                if (isGridVisible) {
+                    const startCol = Math.floor(topLeft.x / GRID_GAP); const endCol = Math.ceil(bottomRight.x / GRID_GAP); 
+                    const startRow = Math.floor(topLeft.y / GRID_GAP); const endRow = Math.ceil(bottomRight.y / GRID_GAP); 
+                    const lineWidth = 1 / Math.max(camera.zoom, 0.5);
+                    
+                    for (let i = startCol; i <= endCol; i++) { 
+                        const x = i * GRID_GAP; 
+                        svgContent += `<line x1="${x}" y1="${topLeft.y}" x2="${x}" y2="${bottomRight.y}" stroke="#e0e0e0" stroke-width="${lineWidth}" />`;
+                    } 
+                    for (let i = startRow; i <= endRow; i++) { 
+                        const y = i * GRID_GAP; 
+                        svgContent += `<line x1="${topLeft.x}" y1="${y}" x2="${bottomRight.x}" y2="${y}" stroke="#e0e0e0" stroke-width="${lineWidth}" />`;
+                    } 
+                }
+
+                function getPathData(knot, isHoriz, lineIndex) {
+                    const startVal = isHoriz ? topLeft.x - 500 : topLeft.y - 500;
+                    const endVal = isHoriz ? bottomRight.x + 500 : bottomRight.y + 500;
+                    let d = "";
+                    let first = true;
+                    for(let v = startVal; v <= endVal; v += step) {
+                        let pos = getDistortedPos(knot, isHoriz, lineIndex, v);
+                        const px = isHoriz ? v : pos;
+                        const py = isHoriz ? pos : v;
+                        if(first) { d += `M ${px} ${py} `; first = false; }
+                        else { d += `L ${px} ${py} `; }
+                    }
+                    return d;
+                }
+
+                knots.forEach(knot => {
+                    const style = knot.style;
+                    const strokeWidth = style.thickness / Math.max(camera.zoom, 0.5);
+                    const opacity = style.distance / 100;
+                    const dashArray = getDashArray(style.dash).join(","); 
+
+                    const renderLines = (indices, isHoriz) => {
+                        indices.forEach(idx => {
+                            const d = getPathData(knot, isHoriz, idx);
+                            svgContent += `<path d="${d}" stroke="${getColorString(style.color)}" stroke-width="${strokeWidth}" fill="none" stroke-dasharray="${dashArray}" opacity="${opacity}" />`;
+                        });
+                    };
+
+                    renderLines(knot.hIndices, true);
+                    renderLines(knot.vIndices, false);
+                });
+
+                svgContent += `</g></svg>`;
+
+                const blob = new Blob([svgContent], {type: 'image/svg+xml'});
+                const link = document.createElement('a');
+                link.download = 'design-export.svg';
+                link.href = URL.createObjectURL(blob);
+                link.click();
+            });
+
+            Object.keys(inputs).forEach(key => { 
+                inputs[key].addEventListener('input', () => { 
+                    updateUI(); 
+                    if (editingKnot) editingKnot.style[key] = parseInt(inputs[key].value); 
+                }); 
+            });
+            
+            let isFillMode = false;
+            let filledRegions = []; 
+
+            btnDone.addEventListener('click', () => { 
+                if (editingKnot) { 
+                    editingKnot.isDragging = false; activeKnot = null; editingKnot = null; panel.style.display = 'none'; 
+                } 
+            });
+            btnCancel.addEventListener('click', () => { 
+                if (editingKnot) { 
+                    const index = knots.indexOf(editingKnot); 
+                    if (index > -1) knots.splice(index, 1); 
+                    editingKnot = null; activeKnot = null; panel.style.display = 'none'; 
+                } 
+            });
+            
+            // Undo 기능
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !isSpacePressed) { isSpacePressed = true; body.classList.add('panning'); }
+                
+                // Ctrl+Z or Cmd+Z
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    undoLastAction();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => { if (e.code === 'Space') { isSpacePressed = false; if (!isMiddleMousePressed) { isPanning = false; body.classList.remove('panning'); } } });
+            
+            let width, height; const GRID_GAP = 60; const CONFIG = { tension: 200000, hitRange: 20 }; const camera = { x: 0, y: 0, zoom: 1, minZoom: 0.1, maxZoom: 7 };
+            let knots = []; let activeKnot = null; let editingKnot = null; let mouse = { screenX: 0, screenY: 0, worldX: 0, worldY: 0 }; let isSpacePressed = false; let isMiddleMousePressed = false; let isPanning = false; let panStart = { x: 0, y: 0 }; 
+            
+            let actionHistory = [];
+
+            class Knot { 
+                constructor(x, y) { 
+                    this.x = x; this.y = y; this.isDragging = true; this.hIndices = new Set(); this.vIndices = new Set(); 
+                    this.style = { distance: 100, space: 1, form: 0, dash: 0, thickness: 1, color: 0 }; 
+                } 
+                update() { 
+                    if (this.isDragging && this !== editingKnot) { this.x += (mouse.worldX - this.x) * 0.2; this.y += (mouse.worldY - this.y) * 0.2; } 
+                } 
+            }
+            
+            function undoLastAction() {
+                const lastAction = actionHistory.pop();
+                if (!lastAction) return;
+
+                const { knot, index, isHorizontal } = lastAction;
+                
+                if (isHorizontal) {
+                    knot.hIndices.delete(index);
+                } else {
+                    knot.vIndices.delete(index);
+                }
+
+                if (knot.hIndices.size === 0 && knot.vIndices.size === 0) {
+                    const knotIdx = knots.indexOf(knot);
+                    if (knotIdx > -1) {
+                        knots.splice(knotIdx, 1);
+                    }
+                    if (activeKnot === knot) {
+                        activeKnot = null;
+                    }
+                    if (editingKnot === knot) {
+                        editingKnot = null;
+                        panel.style.display = 'none';
+                    }
+                }
+            }
+            
+            function resize() {
+                const dpr = window.devicePixelRatio || 1;
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                canvas.style.width = `${width}px`;
+                canvas.style.height = `${height}px`;
+                ctx.setTransform(1, 0, 0, 1, 0, 0); 
+                ctx.scale(dpr, dpr); 
+            } 
+            
+            function initCanvas() { resize(); window.addEventListener('resize', resize); camera.x = width / 2; camera.y = height / 2; } 
+            function toWorld(sx, sy) { return { x: (sx - camera.x) / camera.zoom, y: (sy - camera.y) / camera.zoom }; } 
+            function getColorString(val) { return `hsl(${val}, 100%, 50%)`; } 
+            function getDashArray(val) { if (val === 0) return []; const gap = Math.max(2, (11 - val) * 2); return [gap, gap]; } 
+            function calculateInfluence(pos, center) { const d = pos - center; return Math.exp(-(d * d) / CONFIG.tension); }
+            
+            function getDistortedPos(targetKnot, isHoriz, lineIndex, crossPos) {
+                if (!targetKnot) return lineIndex * GRID_GAP;
+
+                let totalDisp = 0;
+                let totalWave = 0;
+                
+                [targetKnot].forEach(knot => {
+                    const indices = isHoriz ? knot.hIndices : knot.vIndices;
+                    if(indices.has(lineIndex)) {
+                        const style = knot.style;
+                        const knotCenter = isHoriz ? knot.x : knot.y;
+                        const knotPullBase = isHoriz ? knot.y : knot.x;
+                        const idxArr = Array.from(indices);
+                        const avg = idxArr.reduce((a,b)=>a+b,0)/idxArr.length;
+                        const offset = (lineIndex - avg) * style.space;
+                        const knotPull = knotPullBase + offset;
+                        
+                        const influence = calculateInfluence(crossPos, knotCenter);
+                        totalDisp += (knotPull - lineIndex*GRID_GAP) * influence;
+                        
+                        const formVal = style.form;
+                        const waveFreq = 0.05 + (formVal * 0.01);
+                        let currentAmp = (formVal <= 5) ? (formVal/5)*15 : 15;
+                        let mixRatio = (formVal <= 5) ? 0 : (formVal-5)/5;
+                        
+                        const sineWave = Math.sin(crossPos * waveFreq);
+                        const phase = (crossPos * waveFreq) / (2 * Math.PI);
+                        const triWave = 2 * Math.abs(2 * (phase - Math.floor(phase + 0.5))) - 1;
+                        const wave = ((1 - mixRatio) * sineWave + mixRatio * triWave) * currentAmp * influence;
+                        totalWave += wave;
+                    }
+                });
+                return lineIndex*GRID_GAP + totalDisp + totalWave;
+            }
+
+            function getBoundaries(mx, my) {
+                let topLine = { pos: -Infinity, idx: null, knot: null };
+                let bottomLine = { pos: Infinity, idx: null, knot: null };
+                let leftLine = { pos: -Infinity, idx: null, knot: null };
+                let rightLine = { pos: Infinity, idx: null, knot: null };
+
+                knots.forEach(k => {
+                    k.hIndices.forEach(idx => {
+                        const pos = getDistortedPos(k, true, idx, mx);
+                        if (pos < my && pos > topLine.pos) topLine = { pos, idx, knot: k };
+                        if (pos > my && pos < bottomLine.pos) bottomLine = { pos, idx, knot: k };
+                    });
+                    k.vIndices.forEach(idx => {
+                        const pos = getDistortedPos(k, false, idx, my);
+                        if (pos < mx && pos > leftLine.pos) leftLine = { pos, idx, knot: k };
+                        if (pos > mx && pos < rightLine.pos) rightLine = { pos, idx, knot: k };
+                    });
+                });
+
+                return { 
+                    top: topLine, 
+                    bottom: bottomLine, 
+                    left: leftLine, 
+                    right: rightLine 
+                };
+            }
+
+            function draw() { 
+                ctx.clearRect(0, 0, width, height); ctx.save(); ctx.translate(camera.x, camera.y); ctx.scale(camera.zoom, camera.zoom); 
+                const topLeft = toWorld(0, 0); const bottomRight = toWorld(width, height); 
+                const step = 2 / camera.zoom; 
+                
+                filledRegions.forEach(reg => {
+                    ctx.fillStyle = getColorString(reg.color);
+                    ctx.beginPath();
+                    const margin = 200 / camera.zoom;
+                    const minX = topLeft.x - margin; const maxX = bottomRight.x + margin;
+                    const minY = topLeft.y - margin; const maxY = bottomRight.y + margin;
+                    
+                    const pts = [];
+                    // Top 
+                    for(let x=minX; x<=maxX; x+=step) {
+                        let y = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let xLeft = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let xRight = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        if (x >= xLeft && x <= xRight) pts.push({x, y});
+                    }
+                    // Right
+                    for(let y=minY; y<=maxY; y+=step) {
+                        let x = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        let yTop = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let yBottom = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        if (y >= yTop && y <= yBottom) pts.push({x, y});
+                    }
+                    // Bottom
+                    for(let x=maxX; x>=minX; x-=step) {
+                        let y = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        let xLeft = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let xRight = (reg.right.idx === null) ? maxX : getDistortedPos(reg.right.knot, false, reg.right.idx, y);
+                        if (x >= xLeft && x <= xRight) pts.push({x, y});
+                    }
+                    // Left
+                    for(let y=maxY; y>=minY; y-=step) {
+                        let x = (reg.left.idx === null) ? minX : getDistortedPos(reg.left.knot, false, reg.left.idx, y);
+                        let yTop = (reg.top.idx === null) ? minY : getDistortedPos(reg.top.knot, true, reg.top.idx, x);
+                        let yBottom = (reg.bottom.idx === null) ? maxY : getDistortedPos(reg.bottom.knot, true, reg.bottom.idx, x);
+                        if (y >= yTop && y <= yBottom) pts.push({x, y});
+                    }
+                    
+                    if(pts.length > 0) {
+                        ctx.moveTo(pts[0].x, pts[0].y);
+                        for(let i=1; i<pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                        ctx.fill();
+                    }
+                });
+
+                if (isGridVisible) { 
+                    const startCol = Math.floor(topLeft.x / GRID_GAP); const endCol = Math.ceil(bottomRight.x / GRID_GAP); 
+                    const startRow = Math.floor(topLeft.y / GRID_GAP); const endRow = Math.ceil(bottomRight.y / GRID_GAP); 
+                    ctx.beginPath(); ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1 / Math.max(camera.zoom, 0.5); ctx.setLineDash([]); 
+                    for (let i = startCol; i <= endCol; i++) { const x = i * GRID_GAP; ctx.moveTo(x, topLeft.y); ctx.lineTo(x, bottomRight.y); } 
+                    for (let i = startRow; i <= endRow; i++) { const y = i * GRID_GAP; ctx.moveTo(topLeft.x, y); ctx.lineTo(bottomRight.x, y); } 
+                    ctx.stroke(); 
+                } 
+                
+                knots.forEach(knot => { 
+                    knot.update(); 
+                    knot.hIndices.forEach(idx => { drawInfiniteCurve(knot, true, idx, topLeft.x - 500, bottomRight.x + 500, step); }); 
+                    knot.vIndices.forEach(idx => { drawInfiniteCurve(knot, false, idx, topLeft.y - 500, bottomRight.y + 500, step); }); 
+                }); 
+                ctx.restore(); requestAnimationFrame(draw); 
+            }
+            
+            function drawInfiniteCurve(knot, isHoriz, lineIndex, startVal, endVal, step) { 
+                const path = [];
+                for(let v = startVal; v <= endVal; v += step) {
+                    let pos = getDistortedPos(knot, isHoriz, lineIndex, v);
+                    if(isHoriz) path.push({x: v, y: pos});
+                    else path.push({x: pos, y: v});
+                }
+                const style = knot.style;
+                ctx.beginPath(); ctx.strokeStyle = getColorString(style.color); ctx.lineWidth = style.thickness / Math.max(camera.zoom, 0.5); ctx.setLineDash(getDashArray(style.dash));
+                
+                ctx.globalAlpha = style.distance / 100;
+                if(path.length>0) { ctx.moveTo(path[0].x, path[0].y); for(let p of path) ctx.lineTo(p.x, p.y); }
+                ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1.0;
+            }
+            
+            function getClosestInfiniteLine(wx, wy) { const hIdx = Math.round(wy / GRID_GAP); const hPos = hIdx * GRID_GAP; const distH = Math.abs(wy - hPos); const vIdx = Math.round(wx / GRID_GAP); const vPos = vIdx * GRID_GAP; const distV = Math.abs(wx - vPos); const threshold = CONFIG.hitRange / camera.zoom; let selectedH = null; let selectedV = null; if (distH < threshold && distV < threshold) { if (distH < distV) selectedH = hIdx; else selectedV = vIdx; } else if (distH < threshold) { selectedH = hIdx; } else if (distV < threshold) { selectedV = vIdx; } return { h: selectedH, v: selectedV }; }
+            window.addEventListener('wheel', (e) => { e.preventDefault(); const zoomFactor = Math.exp(-e.deltaY * 0.001); const oldZoom = camera.zoom; let newZoom = oldZoom * zoomFactor; newZoom = Math.max(camera.minZoom, Math.min(newZoom, camera.maxZoom)); const mouseWorldX = (e.clientX - camera.x) / oldZoom; const mouseWorldY = (e.clientY - camera.y) / oldZoom; camera.x = e.clientX - mouseWorldX * newZoom; camera.y = e.clientY - mouseWorldY * newZoom; camera.zoom = newZoom; }, { passive: false });
+            
+            canvas.addEventListener('mousedown', (e) => { 
+                if (isFillMode) {
+                    const worldPos = toWorld(e.clientX, e.clientY);
+                    const bounds = getBoundaries(worldPos.x, worldPos.y);
+                    
+                    const key = `${bounds.top.idx},${bounds.bottom.idx},${bounds.left.idx},${bounds.right.idx}`;
+                    const selectedColor = 0; 
+                    
+                    const existsIdx = filledRegions.findIndex(r => 
+                        r.top.idx === bounds.top.idx && 
+                        r.bottom.idx === bounds.bottom.idx &&
+                        r.left.idx === bounds.left.idx &&
+                        r.right.idx === bounds.right.idx
+                    );
+
+                    if (existsIdx > -1) {
+                        filledRegions.splice(existsIdx, 1); 
+                    } else {
+                        filledRegions.push({ ...bounds, color: selectedColor });
+                    }
+                    return; 
+                }
+
+                if (e.button === 1) { e.preventDefault(); isMiddleMousePressed = true; isPanning = true; panStart.x = e.clientX - camera.x; panStart.y = e.clientY - camera.y; body.classList.add('panning'); return; } 
+                if (isSpacePressed) { isPanning = true; panStart.x = e.clientX - camera.x; panStart.y = e.clientY - camera.y; return; } 
+                if (e.button === 0) { 
+                    if (editingKnot) return; 
+                    const worldPos = toWorld(e.clientX, e.clientY); 
+                    
+                    if (activeKnot) {
+                        const dist = Math.hypot(activeKnot.x - worldPos.x, activeKnot.y - worldPos.y);
+                        if (dist > 250) {
+                            if(activeKnot.isDragging) activeKnot.isDragging = false;
+                            activeKnot = null;
+                        }
+                    }
+
+                    const { h, v } = getClosestInfiniteLine(worldPos.x, worldPos.y); 
+                    if (h === null && v === null) return; 
+                    
+                    if (!activeKnot) {
+                        const newKnot = new Knot(worldPos.x, worldPos.y); 
+                        knots.push(newKnot); 
+                        activeKnot = newKnot; 
+                        
+                        if (h !== null) { 
+                            newKnot.hIndices.add(h); 
+                            actionHistory.push({ knot: newKnot, index: h, isHorizontal: true });
+                        } 
+                        if (v !== null) { 
+                            newKnot.vIndices.add(v); 
+                            actionHistory.push({ knot: newKnot, index: v, isHorizontal: false });
+                        }
+                    } else {
+                        if (h !== null) { 
+                            activeKnot.hIndices.add(h); 
+                            actionHistory.push({ knot: activeKnot, index: h, isHorizontal: true });
+                        } 
+                        if (v !== null) { 
+                            activeKnot.vIndices.add(v); 
+                            actionHistory.push({ knot: activeKnot, index: v, isHorizontal: false });
+                        }
+                    }
+                } 
+            });
+            canvas.addEventListener('mousemove', (e) => { if (isPanning && (isSpacePressed || isMiddleMousePressed)) { camera.x = e.clientX - panStart.x; camera.y = e.clientY - panStart.y; return; } mouse.screenX = e.clientX; mouse.screenY = e.clientY; const wPos = toWorld(e.clientX, e.clientY); mouse.worldX = wPos.x; mouse.worldY = wPos.y; });
+            canvas.addEventListener('mouseup', (e) => { if (e.button === 1) { isMiddleMousePressed = false; if (!isSpacePressed) { isPanning = false; body.classList.remove('panning'); } } if (e.button === 0 && isPanning && isSpacePressed) { isPanning = false; } });
+            canvas.addEventListener('dblclick', (e) => { 
+                if (isFillMode) return;
+                const worldPos = toWorld(e.clientX, e.clientY);
+                let clickedKnot = null;
+                let minDist = Infinity;
+                knots.forEach(k => {
+                    const d = Math.hypot(k.x - worldPos.x, k.y - worldPos.y);
+                    if (d < 100 && d < minDist) { minDist = d; clickedKnot = k; }
+                });
+
+                if (clickedKnot) {
+                    editingKnot = clickedKnot; 
+                    activeKnot = clickedKnot; 
+                    
+                    inputs.distance.value = editingKnot.style.distance;
+                    inputs.space.value = editingKnot.style.space; 
+                    inputs.form.value = editingKnot.style.form; 
+                    inputs.dash.value = editingKnot.style.dash; 
+                    inputs.thickness.value = editingKnot.style.thickness; 
+                    inputs.color.value = editingKnot.style.color; 
+                    updateUI(); panel.style.display = 'block'; 
+                } else {
+                    if(activeKnot) { activeKnot.isDragging = false; activeKnot = null; }
+                }
+            });
+            initCanvas(); draw();
+        }
+    </script>
+</body>
+</html>
